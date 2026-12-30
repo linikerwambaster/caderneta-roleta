@@ -1,0 +1,50 @@
+name: Atualizar painel
+on:
+  schedule:
+    - cron: "4-59/10 * * * *"
+  workflow_dispatch:
+  push:
+    branches: [main]
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+concurrency:
+  group: painel
+  cancel-in-progress: false
+jobs:
+  painel:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    environment:
+      name: github-pages
+      url: ${{ steps.publicar.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+      - name: Ler giros novos
+        id: ler
+        continue-on-error: true
+        run: python3 coletar.py
+      - name: Guardar
+        id: guardar
+        run: |
+          git add site/dados
+          if git diff --cached --quiet; then exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Giros novos"
+          git pull --rebase origin main
+          git push
+          echo "mudou=sim" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-pages-artifact@v5
+        if: steps.guardar.outputs.mudou == 'sim' || github.event_name != 'schedule'
+        with:
+          path: site
+      - uses: actions/deploy-pages@v5
+        id: publicar
+        if: steps.guardar.outputs.mudou == 'sim' || github.event_name != 'schedule'
+      - name: Avisar se a leitura falhou
+        if: steps.ler.outcome == 'failure'
+        run: exit 1

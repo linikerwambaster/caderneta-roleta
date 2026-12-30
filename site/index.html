@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#dfe8e1">
+<title>Caderneta da Auto Roulette</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='16' r='15' fill='%231c2925'/><circle cx='16' cy='16' r='7' fill='%23b3261e'/></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="estilo.css">
+</head>
+<body>
+<header>
+  <h1>Caderneta da Auto&nbsp;Roulette</h1>
+  <p id="situacao" role="status">Abrindo os giros...</p>
+</header>
+<main>
+  <section id="avisos" aria-labelledby="t-avisos">
+    <div class="linha-titulo"><h2 id="t-avisos">Robô de sinal</h2><button id="notificar" type="button" class="leve">Ligar notificação</button></div>
+    <div id="quadro" aria-live="assertive"></div>
+    <p id="placar"></p>
+    <ol id="sinais" aria-label="Últimos sinais"></ol>
+    <details id="ao-vivo">
+      <summary>Marcar giros na hora</summary>
+      <p>Toque no número assim que ele sair na mesa. O robô passa a dar o sinal na hora, seguindo o que você marcar.</p>
+      <div id="teclado"></div>
+      <p id="marcados"></p>
+      <div class="botoes"><button id="desfazer" type="button" class="leve">Desfazer último</button><button id="encerrar" type="button" class="leve">Encerrar marcação</button></div>
+    </details>
+    <h3>Regra do robô</h3>
+    <ul id="seguidas"></ul>
+  </section>
+
+  <section id="cartela" aria-labelledby="t-cartela">
+    <h2 id="t-cartela">Últimos giros</h2>
+    <ol id="giros"></ol>
+  </section>
+
+  <section id="testador" aria-labelledby="t-testador">
+    <h2 id="t-testador">Testar uma regra</h2>
+    <form id="form">
+      <label for="regra">Escreva a regra</label>
+      <textarea id="regra" rows="2" required placeholder="depois de 3 vermelhos, entrar no preto com 2 gales"></textarea>
+      <div id="exemplos"></div>
+      <div class="campos"><label for="entrada">Entrada (R$)</label><input id="entrada" inputmode="decimal" value="10"><button type="submit">Testar regra</button></div>
+    </form>
+    <div id="resultado" aria-live="polite"></div>
+  </section>
+
+  <section aria-labelledby="t-roda">
+    <h2 id="t-roda">A roda</h2>
+    <p>Cada barra é um número, na ordem real da roda. A linha tracejada é o esperado. Toque numa barra para ver.</p>
+    <div id="roda"></div><p id="roda-texto"></p>
+  </section>
+
+  <section aria-labelledby="t-simples">
+    <h2 id="t-simples">Apostas simples</h2>
+    <p>A faixa é a variação normal de uma roleta justa. O ponto é o que saiu.</p>
+    <div id="simples"></div>
+  </section>
+
+  <section id="banca" aria-labelledby="t-banca">
+    <h2 id="t-banca">Banca de hoje</h2>
+    <div id="saldo" aria-live="polite"></div>
+    <form id="form-dia" class="campos"><label for="valor">Valor (R$)</label><input id="valor" inputmode="decimal"><button name="s" value="1">Ganhei</button><button name="s" value="-1">Perdi</button></form>
+    <form id="form-limite" class="campos"><label for="limite">Limite de perda por dia (R$)</label><input id="limite" inputmode="decimal"><button>Guardar limite</button></form>
+    <p id="msg-banca" role="status"></p>
+  </section>
+</main>
+<footer>
+  <p>Giros lidos do <a href="https://rouletteterminal.com/">Roulette Terminal</a>. Regras, marcações e banca ficam só neste aparelho.</p>
+  <p>Cada giro é independente: o passado não mostra o próximo número. Só para maiores de 18 anos.</p>
+</footer>
+<script type="module" src="app.js"></script>
+</body>
+</html>
