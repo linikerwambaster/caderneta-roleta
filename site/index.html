@@ -14,7 +14,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sofia+Sans+Extra+Condensed:wght@700;800&family=Sofia+Sans:wght@400;500;700&display=swap">
-<link rel="stylesheet" href="estilo.css?v=5">
+<link rel="stylesheet" href="estilo.css?v=6">
 </head>
 <body>
 <header>
@@ -27,6 +27,7 @@
 <nav aria-label="Telas">
   <a href="#/sinal"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.5"/><path d="M12 3v5.5"/></svg>Sinal</a>
   <a href="#/giros"><svg viewBox="0 0 24 24"><path d="M5 20V10M12 20V4M19 20v-7"/></svg>Giros</a>
+  <a href="#/padroes"><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="2.5"/><circle cx="12" cy="12" r="2.5"/><path d="M17 8l4 4-4 4"/></svg>Padrões</a>
   <a href="#/regras"><svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg>Regras</a>
   <a href="#/banca"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M15 12.5h6"/></svg>Banca</a>
 </nav>
@@ -60,6 +61,21 @@
     </div>
   </section>
 
+  <section id="padroes" class="tela" aria-label="Padrões" hidden>
+    <div>
+      <h2>Padrões de cor</h2>
+      <p id="padroes-resumo" class="destaque"></p>
+      <p id="padroes-giros"></p>
+      <h3>Agora na mesa</h3>
+      <div id="padroes-agora"></div>
+      <h3>Como ler</h3>
+      <p>Cada linha mostra um desenho de cores e a cor que costumava vir depois. Vale também com as cores trocadas.</p>
+      <p>"Antes" são os giros em que o padrão foi achado. "Novos" são os que saíram depois, e só eles provam alguma coisa. Para empatar, precisa de 50%.</p>
+      <p>Aqui não sai sinal. É só para acompanhar, sem apostar.</p>
+    </div>
+    <ol id="padroes-lista"></ol>
+  </section>
+
   <section id="regras" class="tela" aria-label="Regras" hidden>
     <div>
       <h2>Regra do robô</h2>
@@ -85,6 +101,6 @@
   </section>
   <footer>Cada giro é independente: o passado não mostra o próximo número. Giros do <a href="https://rouletteterminal.com/">Roulette Terminal</a>. Suas marcações ficam só neste aparelho. Só para maiores de 18 anos.</footer>
 </main>
-<script type="module" src="app.js?v=5"></script>
+<script type="module" src="app.js?v=6"></script>
 </body>
 </html>

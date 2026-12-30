@@ -1,4 +1,4 @@
-import * as M from './motor.js?v=5';
+import * as M from './motor.js?v=6';
 
 const $ = id => document.getElementById(id);
 const el = (tag, props = {}, ...filhos) => { const e = Object.assign(document.createElement(tag), props); e.append(...filhos); return e; };
@@ -117,6 +117,8 @@ function avisos() {
   const p = prova(r), { aberta } = vivo ? M.acompanhar(r, base) : { aberta: null }, pausa = parou();
   if (vivo) girarCilindro(base.at(-1));
 
+  padroes(vivo ? base : []);
+
   // visor no meio do cilindro
   const visor = [];
   let cor = '';
@@ -197,7 +199,7 @@ $('desfazer').onclick = () => { E.vivo = E.vivo.slice(0, -1); guardar(); avisos(
 $('encerrar').onclick = () => { E.vivo = []; guardar(); avisos(); };
 
 // ---------- telas e instalação ----------
-const TELAS = ['sinal', 'giros', 'regras', 'banca'];
+const TELAS = ['sinal', 'giros', 'padroes', 'regras', 'banca'];
 function tela() {
   const t = TELAS.includes(location.hash.slice(2)) ? location.hash.slice(2) : 'sinal';
   for (const x of TELAS) $(x).hidden = x !== t;
@@ -208,6 +210,39 @@ addEventListener('hashchange', tela);
 let convite = null;
 addEventListener('beforeinstallprompt', e => { e.preventDefault(); convite = e; $('instalar').hidden = false; });
 $('instalar').onclick = async () => { await convite?.prompt(); $('instalar').hidden = true; };
+
+// ---------- padrões ----------
+// O palpite de cada padrão foi escolhido nos primeiros 557 giros e não muda mais. Só os giros de depois contam como prova.
+const PADROES_DESDE = 557, PADROES_MIN = 100, PADROES_MESA = '#padroes';
+const bolinhas = (ks, texto) => el('span', { className: 'cores', role: 'img', ariaLabel: texto }, ...ks.map(c => el('i', { className: c })));
+const NOME_COR = { v: 'vermelho', p: 'preto', z: 'zero' };
+function padroes(base) {
+  if (!Object.hasOwn(E.provaMesa, PADROES_MESA)) { E.provaMesa[PADROES_MESA] = conta(E.mesa); guardar(); }
+  const daColeta = M.depoisDe(blocos, PADROES_DESDE), daMesa = M.depoisDe(E.mesa, E.provaMesa[PADROES_MESA]);
+  const novos = conta(daMesa) > conta(daColeta) ? daMesa : daColeta;
+  const antes = M.padroes(M.ate(blocos, PADROES_DESDE)), depois = M.padroes(novos);
+  const agora = [1, 2, 3, 4, 5].map(n => M.desenho(base, base.length, n)).filter(Boolean);
+  const lista = Object.entries(antes).map(([k, a]) => {
+    const palpite = a.repete >= a.muda ? 'repete' : 'muda', d = depois[k], ok = d[palpite];
+    return { k, palpite, a, taxa: a.n ? a[palpite] / a.n : 0, n: d.n, ok, falta: Math.max(0, PADROES_MIN - d.n),
+      firme: d.n >= PADROES_MIN && ok / d.n > .5 + 3.15 * Math.sqrt(.25 / d.n) };   // 3,15: 95% para os 31 juntos
+  }).sort((x, y) => y.taxa - x.taxa);
+  const firmes = lista.filter(x => x.firme).length, prontos = lista.filter(x => !x.falta).length;
+  $('padroes-resumo').textContent = firmes ? `${firmes} de 31 padrões continua acima da sorte nos giros novos. Junte mais giros antes de confiar.`
+    : prontos ? `${prontos} de 31 padrões já têm ${PADROES_MIN} casos novos, e nenhum ficou acima da sorte.` : 'Nenhum padrão provou nada ainda.';
+  $('padroes-giros').textContent = `${num(conta(novos))} giros novos contados.`;
+  const cores = base.slice(-5).map(cls);
+  $('padroes-agora').replaceChildren(...(cores.length ? [bolinhas(cores, cores.map(c => NOME_COR[c]).join(', ')), el('span', { textContent: agora.length ? 'Os padrões marcados na lista são os que estão na mesa agora.' : 'Saiu zero, os desenhos recomeçam.' })]
+    : [el('span', { textContent: 'Abra a mesa para ver quais padrões estão acontecendo.' })]));
+  $('padroes-lista').replaceChildren(...lista.map(x => {
+    const ks = [...x.k].map(c => c === 'A' ? 'v' : 'p'), fim = x.palpite === 'repete' ? 'v' : 'p';
+    return el('li', { className: agora.includes(x.k) ? 'agora' : '' },
+      el('div', { className: 'des' }, bolinhas(ks, 'Depois de ' + ks.map(c => NOME_COR[c]).join(', ')), el('span', { className: 'seta', textContent: '→', ariaHidden: 'true' }), bolinhas([fim], 'vem ' + NOME_COR[fim])),
+      el('div', { className: 'val' }, el('small', { textContent: 'Antes' }), el('b', { textContent: Math.round(100 * x.taxa) + '%' }), el('small', { textContent: `${x.a[x.palpite]} de ${x.a.n}` })),
+      el('div', { className: 'val' }, el('small', { textContent: 'Novos' }), el('b', { textContent: x.falta ? `${x.ok} de ${x.n}` : pct(100 * x.ok / x.n) }), el('small', { textContent: x.falta ? 'acertos' : `${x.ok} de ${x.n}` })),
+      el('span', { className: 'sit' + (x.firme ? ' firme' : ''), textContent: x.falta ? `Faltam ${x.falta} casos` : x.firme ? 'Acima da sorte' : 'Igual à sorte' }));
+  }));
+}
 
 // ---------- testador ----------
 let testada = '';

@@ -58,6 +58,11 @@ class Painel(unittest.TestCase):
         let bl=[];const z=g.slice(0,300);for(let i=10;i<=60;i++)bl=m.emendar(bl,z.slice(i-10,i).reverse()).blocos;a.deepEqual(bl,[z.slice(0,60)]);
         bl=m.emendar(bl,z.slice(53,63).reverse()).blocos;a.deepEqual(bl,[z.slice(0,63)]);a.equal(m.emendar(bl,z.slice(53,63).reverse()).novos,0);
         bl=m.emendar(bl,z.slice(90,100).reverse()).blocos;a.deepEqual(bl,[z.slice(0,63),z.slice(90,100)]);
+        const mil=[...m.girosSimulados().slice(0,4000)],bs=[mil.slice(0,2500),mil.slice(2500,2503),mil.slice(2503)],pd=m.padroes(bs);a.equal(Object.keys(pd).length,31);
+        for(const [d,x] of Object.entries(pd)){const q=(u,o,alvo)=>m.testar(m.lerRegra('depois de '+[...d].map(c=>c==='A'?u:o).join(' ')+', entrar no '+alvo),bs);
+          const v=q('vermelho','preto','vermelho'),p=q('preto','vermelho','preto'),v2=q('vermelho','preto','preto'),p2=q('preto','vermelho','vermelho');
+          a.deepEqual(x,{n:v.sinais+p.sinais,repete:v.primeira+p.primeira,muda:v2.primeira+p2.primeira},d)}
+        a.deepEqual([...m.ate(bs,2502),...m.depoisDe(bs,2502)].flat(),mil);a.equal(m.desenho([1,2,1,2,2,0],6,1),null);a.equal(m.desenho([2,1,2,4,3],5,5),'BABBA');
         for(let i=3;i<400;i++){const b=g.slice(0,i);if(!m.acompanhar(c,b).aberta)a.ok(m.andamento(c,b).feitos<3)}"""
         p = subprocess.run(["node", "--input-type=module", "-e", js], cwd=AQUI, capture_output=True, encoding="utf-8")
         self.assertEqual(p.returncode, 0, p.stderr)

@@ -212,3 +212,31 @@ export function emendar(blocos, fileira) {
   }
   return { blocos: [...blocos, novo], novos: novo.length };
 }
+
+/** Os primeiros `pos` giros. O resto fica com depoisDe. */
+export function ate(blocos, pos) {
+  const out = []; let falta = pos;
+  for (const b of blocos) { if (falta <= 0) break; out.push(b.slice(0, falta)); falta -= b.length; }
+  return out;
+}
+
+/** Desenho das últimas `n` cores: A é a cor do último giro e B é a outra, então vale com as cores trocadas. Zero quebra o desenho. */
+export function desenho(g, i, n) {
+  if (i < n) return null;
+  let k = '';
+  for (let j = i - n; j < i; j++) { if (!g[j]) return null; k += VERMELHOS.has(g[j]) === VERMELHOS.has(g[i - 1]) ? 'A' : 'B'; }
+  return k;
+}
+
+/** Para cada desenho de 1 a 5 cores: quantas vezes saiu e se a cor seguinte repetiu ou mudou. */
+export function padroes(blocos) {
+  const out = {};
+  for (let n = 1; n <= 5; n++) for (let k = 0; k < 2 ** (n - 1); k++)
+    out[[...k.toString(2).padStart(n - 1, '0')].slice(0, n - 1).map(c => c === '1' ? 'B' : 'A').join('') + 'A'] = { n: 0, repete: 0, muda: 0 };
+  for (const g of blocos) for (let i = 1; i < g.length; i++) for (let n = 1; n <= 5; n++) {
+    const k = desenho(g, i, n); if (!k) break;
+    out[k].n++;
+    if (g[i]) out[k][VERMELHOS.has(g[i]) === VERMELHOS.has(g[i - 1]) ? 'repete' : 'muda']++;
+  }
+  return out;
+}
