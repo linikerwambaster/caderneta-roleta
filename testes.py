@@ -55,6 +55,9 @@ class Painel(unittest.TestCase):
         const c=m.lerRegra('depois de 3 iguais de cor, inverter'),k=m.lerRegra('depois de vermelho preto vermelho, entrar no preto');
         a.deepEqual(m.andamento(c,[1,2,4]),{feitos:2,total:3,lado:'preto'});a.deepEqual(m.andamento(c,[2,0]),{feitos:0,total:3,lado:null});
         a.equal(m.andamento(k,[4,1,2]).feitos,2);a.equal(m.andamento(k,[1,2,3,3]).feitos,1);a.equal(m.andamento(k,[2]).feitos,0);
+        let bl=[];const z=g.slice(0,300);for(let i=10;i<=60;i++)bl=m.emendar(bl,z.slice(i-10,i).reverse()).blocos;a.deepEqual(bl,[z.slice(0,60)]);
+        bl=m.emendar(bl,z.slice(53,63).reverse()).blocos;a.deepEqual(bl,[z.slice(0,63)]);a.equal(m.emendar(bl,z.slice(53,63).reverse()).novos,0);
+        bl=m.emendar(bl,z.slice(90,100).reverse()).blocos;a.deepEqual(bl,[z.slice(0,63),z.slice(90,100)]);
         for(let i=3;i<400;i++){const b=g.slice(0,i);if(!m.acompanhar(c,b).aberta)a.ok(m.andamento(c,b).feitos<3)}"""
         p = subprocess.run(["node", "--input-type=module", "-e", js], cwd=AQUI, capture_output=True, encoding="utf-8")
         self.assertEqual(p.returncode, 0, p.stderr)

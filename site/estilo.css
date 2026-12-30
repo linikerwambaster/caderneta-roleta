@@ -98,3 +98,7 @@ th,td{padding:9px 0 9px 8px;text-align:right;border-bottom:1px solid var(--risco
   #palco[class]:not([class=""]) .halo{animation:halo .9s ease-out 2}@keyframes halo{0%{opacity:1;stroke-width:12}100%{opacity:0;stroke-width:1}}
   .tela{animation:entra .16s ease-out}@keyframes entra{from{opacity:0;transform:translateY(6px)}}
 }
+
+/* ligado na mesa: os números chegam sozinhos, então o pano sai da frente */
+.ao-vivo #pano,.ao-vivo .botoes{display:none}
+.ligado #situacao{color:var(--marfim);font-weight:700}.ligado #situacao::before{content:"";display:inline-block;width:10px;height:10px;border-radius:50%;background:#46d68b;margin-right:7px}

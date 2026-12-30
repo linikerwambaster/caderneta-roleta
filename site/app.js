@@ -1,4 +1,4 @@
-import * as M from './motor.js?v=2';
+import * as M from './motor.js?v=3';
 
 const $ = id => document.getElementById(id);
 const el = (tag, props = {}, ...filhos) => { const e = Object.assign(document.createElement(tag), props); e.append(...filhos); return e; };
@@ -13,7 +13,7 @@ const EXEMPLOS = ['depois de 3 vermelhos, entrar no preto', 'depois de 2 baixos,
 
 // ---------- guardado neste aparelho ----------
 const CHAVE = 'caderneta-roleta';
-let E = { regras: {}, seguidas: [REGRA_INICIAL], entrada: 10, limite: null, limiteFuturo: null, dias: {}, vivo: [], notificar: false };
+let E = { regras: {}, seguidas: [REGRA_INICIAL], entrada: 10, limite: null, limiteFuturo: null, dias: {}, vivo: [], notificar: false, mesa: [], mesaHora: 0, provaMesa: {} };
 try { E = { ...E, ...JSON.parse(localStorage.getItem(CHAVE) || '{}') }; } catch { /* sem memória: vale só para esta visita */ }
 const guardar = () => { try { localStorage.setItem(CHAVE, JSON.stringify(E)); } catch { /* idem */ } };
 const dia = (soma = 0) => { const d = new Date(); d.setDate(d.getDate() + soma); return d.toLocaleDateString('sv'); };
@@ -42,6 +42,8 @@ async function carregar() {
 
 function situacao() {
   if (!blocos.length) { $('situacao').textContent = falhou ? 'Não consegui abrir os giros. Confira a internet e recarregue a página.' : 'Abrindo os giros...'; return; }
+  document.body.classList.toggle('ligado', mesaAtiva());
+  if (mesaAtiva()) { $('situacao').textContent = `Ao vivo, ${num(conta(E.mesa))} giros da mesa.`; return; }
   const min = Math.round((Date.now() - atualizado) / 60000);
   const quando = min < 1 ? 'agora' : min < 60 ? `há ${min} min` : min < 1440 ? `há ${Math.floor(min / 60)} h` : `há ${Math.floor(min / 1440)} dia(s)`;
   $('situacao').textContent = `${num(total())} giros, lidos ${quando}.` +
@@ -61,8 +63,35 @@ function cartela() {
 
 // ---------- robô ----------
 const VIVO_VALE = 15 * 60000;
+const MESA_VALE = 150 * 1000;
+const mesaAtiva = () => E.mesa.length > 0 && Date.now() - E.mesaHora < MESA_VALE;
+const conta = bs => bs.reduce((s, b) => s + b.length, 0);
+let buscaHora = 0, temLeitor = false;
 const vivoAtivo = () => E.vivo.length > 0 && Date.now() - E.vivoHora < VIVO_VALE;
-const prova = r => M.testar(r, M.depoisDe(blocos, E.regras[r.descricao] ?? total()));
+// A prova usa a fonte com mais sinais depois da escolha da regra: a coleta ou a mesa ao vivo (somar contaria giro repetido).
+function prova(r) {
+  const a = M.testar(r, M.depoisDe(blocos, E.regras[r.descricao] ?? total())), b = M.testar(r, M.depoisDe(E.mesa, E.provaMesa[r.descricao] ?? conta(E.mesa)));
+  return b.sinais > a.sinais ? b : a;
+}
+function registrar(d) {
+  const nova = !Object.hasOwn(E.regras, d);
+  if (nova) E.regras[d] = total();
+  if (!Object.hasOwn(E.provaMesa, d)) E.provaMesa[d] = conta(E.mesa);
+  guardar(); return nova;
+}
+addEventListener('message', e => {
+  if (e.source !== window || e.data?.de !== 'leitor-da-mesa') return;
+  const { mesa, busca } = e.data;
+  temLeitor = true;
+  buscaHora = Number(busca?.hora) || 0;
+  const ok = mesa && Number.isFinite(mesa.hora) && Array.isArray(mesa.nums) && mesa.nums.length >= 6 && mesa.nums.length <= 60 && mesa.nums.every(n => Number.isInteger(n) && n >= 0 && n <= 36);
+  if (ok && mesa.hora > E.mesaHora && Date.now() - mesa.hora < MESA_VALE) {
+    E.mesa = M.emendar(E.mesa, mesa.nums).blocos; E.mesaHora = mesa.hora;
+    while (conta(E.mesa) > 20000 && E.mesa.length > 1) { const n = E.mesa.shift().length; for (const d in E.provaMesa) E.provaMesa[d] = Math.max(0, E.provaMesa[d] - n); }
+    guardar();
+  }
+  situacao(); avisos();
+});
 const comprovada = p => p.sinais >= 100 && M.faixa95(p.primeira, p.sinais)[0] > 50;
 const textoProva = p => `${comprovada(p) ? 'Acima do empate até aqui.' : 'Sem vantagem comprovada.'} ` +
   (p.sinais ? `Nos giros novos, ${p.primeira} de ${p.sinais} de primeira (${pct(100 * p.primeira / p.sinais)}), e empata com 50%.` : 'A prova começa com os próximos giros da coleta.');
@@ -82,9 +111,9 @@ let cilindro = { n: null, a: 0 };
 
 function avisos() {
   if (!blocos.length) return;
-  const vivo = vivoAtivo(), base = vivo ? E.vivo : blocos.at(-1);
+  const mesa = mesaAtiva(), manual = !mesa && vivoAtivo(), vivo = mesa || manual, base = mesa ? E.mesa.at(-1) : manual ? E.vivo : blocos.at(-1);
   const r = M.lerRegra(E.seguidas[0]);
-  if (!Object.hasOwn(E.regras, r.descricao)) { E.regras[r.descricao] = total(); guardar(); }
+  registrar(r.descricao);
   const p = prova(r), { aberta } = M.acompanhar(r, base), pausa = parou();
   girarCilindro(base.at(-1));
 
@@ -110,12 +139,14 @@ function avisos() {
   $('palco').className = cor;
 
   $('fita').replaceChildren(...base.slice(-14).reverse().map(n => el('li', { className: cls(n), textContent: n })));
-  $('desfazer').disabled = $('encerrar').disabled = !vivo;
-  $('dica').textContent = vivo ? 'Seguindo os giros que você marca. Toque em cada número que sair.'
-    : `Esta é a leitura das ${atualizado.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}, e a mesa já girou depois disso. Para o sinal na hora, toque nos últimos números da mesa, do mais antigo para o mais novo.`;
+  $('desfazer').disabled = $('encerrar').disabled = !manual;
+  $('sinal').classList.toggle('ao-vivo', mesa);
+  $('dica').textContent = mesa ? 'Ligado na mesa. Cada giro entra sozinho.'
+    : manual ? 'Seguindo os giros que você marca. Toque em cada número que sair.'
+    : (!temLeitor ? '' : Date.now() - buscaHora < 60000 ? 'O leitor está na mesa, mas não achou os últimos números. ' : 'Leitor instalado: abra a mesa em outra janela para ligar o tempo real. ') + `Esta é a leitura das ${atualizado.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}, e a mesa já girou depois disso. Para o sinal na hora, toque nos últimos números da mesa, do mais antigo para o mais novo.`;
 
   // placar
-  const trechos = vivo ? [E.vivo] : M.depoisDe(blocos, E.regras[r.descricao]), x = M.testar(r, trechos), feitos = [];
+  const trechos = mesa ? M.depoisDe(E.mesa, E.provaMesa[r.descricao]) : manual ? [E.vivo] : M.depoisDe(blocos, E.regras[r.descricao]), x = M.testar(r, trechos), feitos = [];
   for (const b of trechos) for (const h of M.acompanhar(r, b).historico) feitos.push({ ...h, saiu: b[h.fim] });
   $('placar').replaceChildren(...[['Green', x.greens], ['Red', x.sinais - x.greens], ['Se tivesse apostado', reais(x.lucro * E.entrada)]]
     .map(([a, b]) => el('div', {}, el('dt', { textContent: a }), el('dd', { textContent: b }))));
@@ -126,7 +157,7 @@ function avisos() {
   $('atual').textContent = r.descricao + '.';
 
   // notificação, uma vez por sinal
-  const chave = aberta && !pausa ? `${r.descricao}|${vivo ? 'v' + E.vivo.length + E.vivoHora : total()}` : '';
+  const chave = aberta && !pausa ? `${r.descricao}|${mesa ? 'm' + conta(E.mesa) : manual ? 'v' + E.vivo.length + E.vivoHora : total()}` : '';
   if (chave && chave !== ultimoAviso) {
     if (vivo) navigator.vibrate?.(120);
     notificar(`Entrada no ${nomeLado(aberta.entrada).toUpperCase()}`, `${vivo ? '' : 'Leitura atrasada da coleta. '}${textoProva(p)}`);
@@ -191,8 +222,7 @@ function testar() {
   let r;
   try { r = M.lerRegra($('regra').value); } catch (e) { if (e instanceof M.RegraInvalida) return falha(e.message); throw e; }
   E.entrada = v;
-  const novata = !Object.hasOwn(E.regras, r.descricao);
-  if (novata) E.regras[r.descricao] = total();
+  const novata = registrar(r.descricao);
   guardar(); testada = $('regra').value; mostrarTeste(novata); avisos();
 }
 
@@ -301,4 +331,6 @@ E.seguidas = E.seguidas.filter(t => { try { M.lerRegra(t); return true; } catch 
 if (!E.seguidas.length) E.seguidas = [REGRA_INICIAL];
 tela(); montarCilindro();
 botaoNotificar(); banca(); carregar();
+postMessage({ de: 'caderneta' }, location.origin);
+setInterval(() => { situacao(); avisos(); }, 15000);
 setInterval(() => { carregar(); banca($('msg-banca').textContent); avisos(); }, 60000);

@@ -201,3 +201,14 @@ export function andamento(r, g) {
     if (r.condicao.slice(0, k).every((c, j) => c.has(g[g.length - k + j]))) return { feitos: k, total: n, lado: null };
   return { feitos: 0, total: n, lado: null };
 }
+
+/** Junta a fileira da mesa (mais novo primeiro) aos blocos. Se perdeu giros no meio, abre outro bloco. */
+export function emendar(blocos, fileira) {
+  const novo = [...fileira].reverse(), b = blocos.at(-1) || [];
+  for (let k = 0; k <= novo.length - 4; k++) {
+    const n = Math.min(novo.length - k, b.length);
+    if (n >= 4 && novo.slice(novo.length - k - n, novo.length - k).every((v, i) => v === b[b.length - n + i]))
+      return { blocos: k ? [...blocos.slice(0, -1), [...b, ...novo.slice(novo.length - k)]] : blocos, novos: k };
+  }
+  return { blocos: [...blocos, novo], novos: novo.length };
+}
