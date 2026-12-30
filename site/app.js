@@ -1,4 +1,4 @@
-import * as M from './motor.js';
+import * as M from './motor.js?v=2';
 
 const $ = id => document.getElementById(id);
 const el = (tag, props = {}, ...filhos) => { const e = Object.assign(document.createElement(tag), props); e.append(...filhos); return e; };
@@ -43,8 +43,8 @@ async function carregar() {
 function situacao() {
   if (!blocos.length) { $('situacao').textContent = falhou ? 'Não consegui abrir os giros. Confira a internet e recarregue a página.' : 'Abrindo os giros...'; return; }
   const min = Math.round((Date.now() - atualizado) / 60000);
-  const quando = atualizado.toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
-  $('situacao').textContent = `${num(total())} giros reais. Última leitura em ${quando}.` +
+  const quando = min < 1 ? 'agora' : min < 60 ? `há ${min} min` : min < 1440 ? `há ${Math.floor(min / 60)} h` : `há ${Math.floor(min / 1440)} dia(s)`;
+  $('situacao').textContent = `${num(total())} giros, lidos ${quando}.` +
     (falhou ? ' Sem conexão agora.' : min > 60 ? ' A coleta está atrasada.' : '');
 }
 
@@ -52,93 +52,130 @@ function desenhar() { cartela(); roda(); simples(); avisos(); if (testada) mostr
 
 function cartela() {
   const linhas = [];
-  for (let b = blocos.length - 1; b >= 0 && linhas.length < 16; b--) {
+  for (let b = blocos.length - 1; b >= 0 && linhas.length < 24; b--) {
     if (b < blocos.length - 1) linhas.push(el('li', { className: 'falha', textContent: 'giros não lidos' }));
-    for (let i = blocos[b].length - 1; i >= 0 && linhas.length < 16; i--) linhas.push(el('li', {}, el('span', { className: cls(blocos[b][i]), textContent: blocos[b][i] })));
+    for (let i = blocos[b].length - 1; i >= 0 && linhas.length < 24; i--) linhas.push(el('li', {}, el('span', { className: cls(blocos[b][i]), textContent: blocos[b][i] })));
   }
-  $('giros').replaceChildren(...linhas);
+  $('cartela').replaceChildren(...linhas);
 }
 
-// ---------- avisos ----------
+// ---------- robô ----------
 const VIVO_VALE = 15 * 60000;
 const vivoAtivo = () => E.vivo.length > 0 && Date.now() - E.vivoHora < VIVO_VALE;
 const prova = r => M.testar(r, M.depoisDe(blocos, E.regras[r.descricao] ?? total()));
 const comprovada = p => p.sinais >= 100 && M.faixa95(p.primeira, p.sinais)[0] > 50;
-const textoProva = p => p.sinais ? `Nos giros novos: ${p.primeira} de ${p.sinais} de primeira (${pct(100 * p.primeira / p.sinais)}).` : 'Ainda sem sinais em giros novos.';
+const textoProva = p => `${comprovada(p) ? 'Acima do empate até aqui.' : 'Sem vantagem comprovada.'} ` +
+  (p.sinais ? `Nos giros novos, ${p.primeira} de ${p.sinais} de primeira (${pct(100 * p.primeira / p.sinais)}), e empata com 50%.` : 'A prova começa com os próximos giros da coleta.');
+const PLURAL = { vermelho: 'vermelhos', preto: 'pretos', par: 'pares', impar: 'ímpares', baixo: 'baixos', alto: 'altos' };
 let ultimoAviso = E.ultimoAviso || '';
 
 function parou() { const s = E.dias[dia()] || 0; return E.limite !== null && -s >= E.limite; }
 
+function girarCilindro(n) {
+  const alvo = -M.RODA.indexOf(n) * 360 / 37;
+  if (n === cilindro.n) return;
+  let d = (alvo - cilindro.a) % 360; if (d > 0) d -= 360;
+  cilindro = { n, a: cilindro.a + d };
+  $('cilindro').querySelector('.giro').style.transform = `rotate(${cilindro.a}deg)`;
+}
+let cilindro = { n: null, a: 0 };
+
 function avisos() {
   if (!blocos.length) return;
   const vivo = vivoAtivo(), base = vivo ? E.vivo : blocos.at(-1);
-  const caixas = [], itens = [], marcas = [], feitos = [], placar = { g: 0, r: 0, s: 0 };
-  const trechos = vivo ? [E.vivo] : null;
-  for (const texto of E.seguidas) {
-    const r = M.lerRegra(texto);
-    if (!Object.hasOwn(E.regras, r.descricao)) { E.regras[r.descricao] = total(); guardar(); }
-    const p = prova(r), { aberta } = M.acompanhar(r, base);
-    const placarDe = trechos || M.depoisDe(blocos, E.regras[r.descricao]), x = M.testar(r, placarDe);
-    placar.g += x.greens; placar.r += x.sinais - x.greens; placar.s += x.lucro * E.entrada;
-    let pos = 0;
-    for (const b of placarDe) { for (const h of M.acompanhar(r, b).historico) feitos.push({ ...h, ordem: pos + h.fim, saiu: b[h.fim] }); pos += b.length; }
-    if (aberta && !parou()) {
-      const entrada = nomeLado(aberta.entrada).toUpperCase(), gale = aberta.passo ? `Gale ${aberta.passo} de ${r.gales}. ` : '';
-      const valor = E.entrada * 2 ** aberta.passo;
-      caixas.push(el('div', { className: `aviso ${aberta.entrada}` },
-        el('span', { textContent: 'Sinal' }), el('strong', { className: 'grito', textContent: `Entrada no ${entrada}` }),
-        el('p', { textContent: `${gale}Valor: ${reais(valor)}. ${r.descricao}.` }),
-        el('p', { textContent: `${textoProva(p)} Para empatar: 50%.` }),
-        el('p', { textContent: vivo ? 'Seguindo os giros que você marcou.' : `Seguindo a leitura das ${atualizado.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}. A mesa já pode ter girado de novo.` }),
-        el('span', { className: 'selo', textContent: comprovada(p) ? 'Acima do empate até aqui' : 'Sem vantagem comprovada' })));
-      marcas.push([`${r.descricao}|${vivo ? 'v' + E.vivo.length + E.vivoHora : assinatura.length + ':' + total()}`, `Entrada no ${entrada}`, `${gale}${textoProva(p)} ${comprovada(p) ? '' : 'Sem vantagem comprovada.'}`]);
-    }
-    const botao = el('button', { type: 'button', className: 'leve', textContent: 'Parar', ariaLabel: 'Parar de seguir: ' + r.descricao });
-    botao.onclick = () => { E.seguidas = E.seguidas.filter(x => x !== texto); guardar(); avisos(); if (testada) mostrarTeste(false); };
-    itens.push(el('li', {}, el('span', {}, r.descricao, el('small', { textContent: textoProva(p) })), botao));
+  const r = M.lerRegra(E.seguidas[0]);
+  if (!Object.hasOwn(E.regras, r.descricao)) { E.regras[r.descricao] = total(); guardar(); }
+  const p = prova(r), { aberta } = M.acompanhar(r, base), pausa = parou();
+  girarCilindro(base.at(-1));
+
+  // visor no meio do cilindro
+  const visor = [];
+  let cor = '';
+  if (pausa) visor.push(el('b', { textContent: 'Avisos pausados' }), el('span', { textContent: 'Você chegou ao limite de perda de hoje.' }));
+  else if (aberta) {
+    cor = ['vermelho', 'preto'].includes(aberta.entrada) ? aberta.entrada : 'outro';
+    visor.push(el('span', { textContent: 'Entrada no' }), el('strong', { textContent: nomeLado(aberta.entrada).toUpperCase() }),
+      el('span', { textContent: `${reais(E.entrada * 2 ** aberta.passo)}${aberta.passo ? `, gale ${aberta.passo} de ${r.gales}` : ''}` }));
+  } else {
+    const a = M.andamento(r, base), falta = a.total - a.feitos;
+    const bola = a.lado === 'vermelho' ? 'v' : a.lado === 'preto' ? 'p' : 'c';
+    const passos = el('div', { className: 'passos' }); passos.ariaHidden = 'true';
+    for (let i = 0; i < a.total; i++) passos.append(el('i', { className: i < a.feitos ? bola : '' }));
+    visor.push(passos, el('b', { textContent: falta === 1 ? 'Falta 1 giro' : `Faltam ${falta} giros` }), el('span', {
+      textContent: a.lado ? `${a.feitos} ${a.feitos > 1 ? PLURAL[a.lado] + ' seguidos' : nomeLado(a.lado)}. O sinal sai com ${a.total}.`
+        : r.iguais ? 'Saiu zero, a contagem recomeça.' : `${a.feitos} de ${a.total} do gatilho.` }));
   }
-  if (!caixas.length) caixas.push(el('div', { className: 'quieto' }, el('p', {
-    textContent: parou() ? 'Avisos pausados: você chegou ao limite de perda de hoje.'
-      : E.seguidas.length ? 'Aguardando o próximo sinal.' : 'O robô está sem regra. Teste uma abaixo e toque em "Usar no robô".' })));
-  $('quadro').replaceChildren(...caixas);
-  $('placar').replaceChildren(el('strong', { textContent: `${placar.g} GREEN, ${placar.r} RED` }), ` Saldo se tivesse apostado: ${reais(placar.s)} (${vivo ? 'giros que você marcou' : 'giros novos da coleta'}).`);
-  $('sinais').replaceChildren(...feitos.sort((a, b) => b.ordem - a.ordem).slice(0, 8).map(h => el('li', {},
-    el('b', { className: h.ganhou ? 'green' : 'red', textContent: h.ganhou ? 'GREEN' : 'RED' }),
-    el('span', { textContent: `Entrada no ${nomeLado(h.entrada)}, saiu ${h.saiu}${h.ganhou ? (h.passo ? `, no gale ${h.passo}` : ', de primeira') : ''}` }))));
-  $('seguidas').replaceChildren(...itens);
-  $('marcados').textContent = vivo ? `Marcados, do mais novo: ${E.vivo.slice(-10).reverse().join('  ')}` : 'Nenhum giro marcado agora.';
-  const chave = marcas.map(m => m[0]).join('#');
-  if (chave && chave !== ultimoAviso) for (const [, titulo, corpo] of marcas) notificar(titulo, corpo);
-  if (chave) { ultimoAviso = E.ultimoAviso = chave; guardar(); }
+  const chaveVisor = visor.map(v => v.textContent).join('|') + cor;
+  if ($('visor').dataset.chave !== chaveVisor) { $('visor').replaceChildren(...visor); $('visor').dataset.chave = chaveVisor; }
+  $('palco').className = cor;
+
+  $('fita').replaceChildren(...base.slice(-14).reverse().map(n => el('li', { className: cls(n), textContent: n })));
+  $('desfazer').disabled = $('encerrar').disabled = !vivo;
+  $('dica').textContent = vivo ? 'Seguindo os giros que você marca. Toque em cada número que sair.'
+    : `Esta é a leitura das ${atualizado.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}, e a mesa já girou depois disso. Para o sinal na hora, toque nos últimos números da mesa, do mais antigo para o mais novo.`;
+
+  // placar
+  const trechos = vivo ? [E.vivo] : M.depoisDe(blocos, E.regras[r.descricao]), x = M.testar(r, trechos), feitos = [];
+  for (const b of trechos) for (const h of M.acompanhar(r, b).historico) feitos.push({ ...h, saiu: b[h.fim] });
+  $('placar').replaceChildren(...[['Green', x.greens], ['Red', x.sinais - x.greens], ['Se tivesse apostado', reais(x.lucro * E.entrada)]]
+    .map(([a, b]) => el('div', {}, el('dt', { textContent: a }), el('dd', { textContent: b }))));
+  $('prova').textContent = textoProva(p);
+  $('sinais').replaceChildren(...(feitos.length ? feitos.slice(-5).reverse().map(h => el('li', {}, el('i', { className: cls(h.saiu), textContent: h.saiu }),
+    el('span', { textContent: `Entrada no ${nomeLado(h.entrada)}${h.ganhou && h.passo ? `, no gale ${h.passo}` : ''}` }),
+    el('b', { className: h.ganhou ? 'green' : 'red', textContent: h.ganhou ? 'GREEN' : 'RED' }))) : [el('li', { className: 'nada', textContent: 'As entradas aparecem aqui com o resultado.' })]));
+  $('atual').textContent = r.descricao + '.';
+
+  // notificação, uma vez por sinal
+  const chave = aberta && !pausa ? `${r.descricao}|${vivo ? 'v' + E.vivo.length + E.vivoHora : total()}` : '';
+  if (chave && chave !== ultimoAviso) {
+    if (vivo) navigator.vibrate?.(120);
+    notificar(`Entrada no ${nomeLado(aberta.entrada).toUpperCase()}`, `${vivo ? '' : 'Leitura atrasada da coleta. '}${textoProva(p)}`);
+    ultimoAviso = E.ultimoAviso = chave; guardar();
+  }
 }
 
 async function notificar(titulo, corpo) {
   if (!E.notificar || !('Notification' in window) || Notification.permission !== 'granted') return;
-  try { (await navigator.serviceWorker.ready).showNotification(titulo, { body: corpo, tag: titulo, renotify: true, lang: 'pt-BR' }); } catch { /* o aviso na tela continua */ }
+  try { (await navigator.serviceWorker.ready).showNotification(titulo, { body: corpo, tag: 'sinal', renotify: true, lang: 'pt-BR', icon: 'icone-192.png' }); } catch { /* o aviso na tela continua */ }
 }
 function botaoNotificar() {
   const ligado = E.notificar && 'Notification' in window && Notification.permission === 'granted';
-  $('notificar').textContent = ligado ? 'Desligar notificação' : 'Ligar notificação';
+  $('notificar').textContent = ligado ? 'Desligar avisos' : 'Ligar avisos';
   return ligado;
 }
 $('notificar').onclick = async () => {
   if (botaoNotificar()) E.notificar = false;
   else {
-    if (!('Notification' in window) || !('serviceWorker' in navigator)) { $('notificar').textContent = 'Este navegador não aceita'; return; }
-    if (await Notification.requestPermission() !== 'granted') { $('notificar').textContent = 'Bloqueada no navegador'; return; }
+    if (!('Notification' in window) || !('serviceWorker' in navigator)) { $('notificar').textContent = 'Sem suporte aqui'; return; }
+    if (await Notification.requestPermission() !== 'granted') { $('notificar').textContent = 'Bloqueado'; return; }
     E.notificar = true;
-    notificar('Notificação ligada', 'O aviso chega aqui enquanto o painel estiver aberto.');
+    notificar('Avisos ligados', 'O sinal chega aqui enquanto o aplicativo estiver aberto.');
   }
   guardar(); botaoNotificar();
 };
 
 for (let n = 0; n <= 36; n++) {
   const b = el('button', { type: 'button', className: cls(n), textContent: n });
-  b.onclick = () => { E.vivo = [...(vivoAtivo() ? E.vivo : []), n].slice(-200); E.vivoHora = Date.now(); guardar(); avisos(); };
-  $('teclado').append(b);
+  if (n) { b.style.setProperty('--l', 3 - (n - 1) % 3); b.style.setProperty('--k', Math.ceil(n / 3) + 1); }
+  b.onclick = () => { E.vivo = [...(vivoAtivo() ? E.vivo : []), n].slice(-200); E.vivoHora = Date.now(); guardar(); avisos();
+    b.classList.remove('tocou'); void b.offsetWidth; b.classList.add('tocou'); };
+  $('pano').append(b);
 }
 $('desfazer').onclick = () => { E.vivo = E.vivo.slice(0, -1); guardar(); avisos(); };
 $('encerrar').onclick = () => { E.vivo = []; guardar(); avisos(); };
+
+// ---------- telas e instalação ----------
+const TELAS = ['sinal', 'giros', 'regras', 'banca'];
+function tela() {
+  const t = TELAS.includes(location.hash.slice(2)) ? location.hash.slice(2) : 'sinal';
+  for (const x of TELAS) $(x).hidden = x !== t;
+  for (const a of document.querySelectorAll('nav a')) a.hash === '#/' + t ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current');
+  scrollTo(0, 0);
+}
+addEventListener('hashchange', tela);
+let convite = null;
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); convite = e; $('instalar').hidden = false; });
+$('instalar').onclick = async () => { await convite?.prompt(); $('instalar').hidden = true; };
 
 // ---------- testador ----------
 let testada = '';
@@ -171,7 +208,7 @@ function mostrarTeste(novata) {
   const empate = r.gales ? `Para empatar: 50% de primeira ou ${pct(100 * (1 - .5 ** (r.gales + 1)))} com gale. Um red completo custa ${reais(v * (2 ** (r.gales + 1) - 1))}.` : 'Para empatar: 50% de primeira.';
   const segue = E.seguidas.some(t => M.lerRegra(t).descricao === r.descricao), texto = testada;
   const b = el('button', { type: 'button', textContent: segue ? 'O robô já usa esta regra' : 'Usar no robô', disabled: segue });
-  b.onclick = () => { E.seguidas.push(texto); guardar(); mostrarTeste(false); avisos(); $('avisos').scrollIntoView({ behavior: 'smooth' }); };
+  b.onclick = () => { E.seguidas = [texto]; guardar(); mostrarTeste(false); avisos(); location.hash = '/sinal'; };
   $('resultado').replaceChildren(el('h3', { textContent: r.descricao }), el('p', { textContent: conclusao(real, nova, novata) }),
     el('div', { className: 'tabela' }, tabela), el('p', { textContent: empate }),
     el('p', { textContent: 'Giros novos são os que chegaram depois do seu primeiro teste desta regra. É essa coluna que prova alguma coisa.' }), b);
@@ -190,24 +227,33 @@ function conclusao(real, nova, novata) {
 
 // ---------- gráficos ----------
 const svg = (tag, a = {}, ...f) => { const e = document.createElementNS('http://www.w3.org/2000/svg', tag); for (const k in a) e.setAttribute(k, a[k]); e.append(...f); return e; };
+const fatia = (a, d, r0, r1) => { const pt = (r, x) => `${(r * Math.sin(x)).toFixed(2)} ${(-r * Math.cos(x)).toFixed(2)}`; return `M${pt(r0, a - d)}L${pt(r1, a - d)}A${r1} ${r1} 0 0 1 ${pt(r1, a + d)}L${pt(r0, a + d)}A${r0} ${r0} 0 0 0 ${pt(r0, a - d)}Z`; };
+const COR = { v: 'var(--vermelho)', z: 'var(--verde)', p: 'var(--preto)' };
+function montarCilindro() {
+  const giro = svg('g', { class: 'giro' }, svg('circle', { r: 211, fill: 'var(--marfim)' }), ...M.RODA.map((x, i) => {
+    const g = i * 360 / 37;
+    return svg('g', { transform: `rotate(${g})` }, svg('path', { d: fatia(0, Math.PI / 37 - .005, 152, 208), fill: COR[cls(x)] }), svg('text', { y: -184 }, String(x)));
+  }));
+  $('cilindro').replaceChildren(svg('svg', { viewBox: '-215 -222 430 322', 'aria-hidden': 'true' }, giro, svg('circle', { r: 152, fill: 'var(--marfim)' }), svg('circle', { r: 149, class: 'miolo' }), svg('circle', { r: 143, class: 'halo' }),
+    svg('path', { d: 'M-11 -222h22l-11 20z', fill: 'var(--giz)', stroke: 'var(--preto)', 'stroke-width': 1.5 })));
+}
 function roda() {
   const c = Array(37).fill(0), n = total();
   for (const b of blocos) for (const x of b) c[x]++;
   const esp = n / 37, dp = Math.sqrt(n * (1 / 37) * (36 / 37)), R0 = 78, RM = 178;
   const raio = v => R0 + (RM - R0) * v / Math.max(...c, esp * 1.5), pt = (r, a) => `${(r * Math.sin(a)).toFixed(2)} ${(-r * Math.cos(a)).toFixed(2)}`;
-  const cor = { v: 'var(--vermelho)', z: 'var(--verde)', p: 'var(--tinta)' };
-  const t1 = svg('text', { y: -12, 'font-size': 58 }), t2 = svg('text', { y: 30, 'font-size': 19, fill: 'var(--fraca)' }), t3 = svg('text', { y: 50, 'font-size': 16, fill: 'var(--fraca)' });
-  const ver = x => { t1.textContent = x; t1.setAttribute('fill', cor[cls(x)]); t2.textContent = `saiu ${c[x]} vezes`; t3.textContent = `esperado ${esp.toFixed(1).replace('.', ',')}`; };
+  const t1 = svg('text', { y: -12, 'font-size': 58 }), t2 = svg('text', { y: 30, 'font-size': 19, fill: 'var(--fraco)' }), t3 = svg('text', { y: 50, 'font-size': 16, fill: 'var(--fraco)' });
+  const ver = x => { t1.textContent = x; t2.textContent = `saiu ${c[x]} vezes`; t3.textContent = `esperado ${esp.toFixed(1).replace('.', ',')}`; };
   const fatias = M.RODA.map((x, i) => {
     const a = i * 2 * Math.PI / 37, d = Math.PI / 37 - .012, r = raio(c[x]);
     const g = svg('g', { class: 'fatia', tabindex: 0, role: 'button', 'aria-label': `${x}: saiu ${c[x]} vezes` },
       svg('path', { d: `M${pt(R0, a - .085)}L${pt(212, a - .085)}L${pt(212, a + .085)}L${pt(R0, a + .085)}Z`, fill: 'transparent' }),
-      svg('path', { d: `M${pt(R0, a - d)}L${pt(r, a - d)}A${r} ${r} 0 0 1 ${pt(r, a + d)}L${pt(R0, a + d)}A${R0} ${R0} 0 0 0 ${pt(R0, a - d)}Z`, fill: cor[cls(x)] }),
-      svg('text', { x: 197 * Math.sin(a), y: -197 * Math.cos(a), 'font-size': 17, fill: cor[cls(x)] }, String(x)));
+      svg('path', { d: `M${pt(R0, a - d)}L${pt(r, a - d)}A${r} ${r} 0 0 1 ${pt(r, a + d)}L${pt(R0, a + d)}A${R0} ${R0} 0 0 0 ${pt(R0, a - d)}Z`, fill: COR[cls(x)], stroke: 'var(--marfim)', 'stroke-width': .8 }),
+      svg('text', { x: 197 * Math.sin(a), y: -197 * Math.cos(a), 'font-size': 18 }, String(x)));
     g.onclick = g.onfocus = g.onpointerenter = () => ver(x);
     return g;
   });
-  $('roda').replaceChildren(svg('svg', { viewBox: '-215 -215 430 430' }, ...fatias, svg('circle', { r: raio(esp), fill: 'none', stroke: 'var(--papel)', 'stroke-width': 3.5, 'pointer-events': 'none' }), svg('circle', { r: raio(esp), fill: 'none', stroke: 'var(--tinta)', 'stroke-width': 1.5, 'stroke-dasharray': '4 4', 'pointer-events': 'none' }), t1, t2, t3));
+  $('roda').replaceChildren(svg('svg', { viewBox: '-215 -215 430 430' }, ...fatias, svg('circle', { r: raio(esp), fill: 'none', stroke: 'var(--fundo)', 'stroke-width': 4, 'pointer-events': 'none' }), svg('circle', { r: raio(esp), fill: 'none', stroke: 'var(--giz)', 'stroke-width': 1.8, 'stroke-dasharray': '4 4', 'pointer-events': 'none' }), t1, t2, t3));
   ver(c.indexOf(Math.max(...c)));
   const fora = c.flatMap((v, x) => Math.abs(v - esp) > 3.2 * dp ? [x] : []);
   $('roda-texto').textContent = fora.length ? `Fora do normal: ${fora.join(', ')}. Pode ser acaso, vale acompanhar com mais giros.` : `Em ${num(n)} giros, nenhum número saiu fora do normal.`;
@@ -219,8 +265,8 @@ function simples() {
   $('simples').replaceChildren(...obs.map(([l, o]) => {
     const fora = Math.abs(o - p) > margem;
     const g = svg('svg', { viewBox: '0 0 200 22', preserveAspectRatio: 'none', role: 'img', 'aria-label': `${nomeLado(l)}: ${pct(100 * o)}, ${fora ? 'fora' : 'dentro'} da variação normal` },
-      svg('rect', { x: X(p - margem), width: X(p + margem) - X(p - margem), y: 6, height: 10, fill: '#c3d2c8' }), svg('line', { x1: 100, x2: 100, y1: 2, y2: 20, stroke: 'var(--fraca)', 'vector-effect': 'non-scaling-stroke' }),
-      svg('line', { x1: X(o), x2: X(o) + .001, y1: 11, y2: 11, stroke: l === 'vermelho' ? 'var(--vermelho)' : 'var(--tinta)', 'stroke-width': 13, 'stroke-linecap': 'round', 'vector-effect': 'non-scaling-stroke' }));
+      svg('rect', { x: X(p - margem), width: X(p + margem) - X(p - margem), y: 6, height: 10, fill: 'var(--risco)' }), svg('line', { x1: 100, x2: 100, y1: 2, y2: 20, stroke: 'var(--marfim)', 'vector-effect': 'non-scaling-stroke' }),
+      svg('line', { x1: X(o), x2: X(o) + .001, y1: 11, y2: 11, stroke: 'var(--giz)', 'stroke-width': 13, 'stroke-linecap': 'round', 'vector-effect': 'non-scaling-stroke' }));
     const nome = nomeLado(l);
     return el('div', { className: 'sb', title: `Esperado: ${pct(100 * p)}. ${fora ? 'Fora' : 'Dentro'} da variação normal.` }, el('b', { textContent: nome[0].toUpperCase() + nome.slice(1) }), g, el('span', { textContent: pct(100 * o) + (fora ? ' !' : '') }));
   }));
@@ -251,6 +297,8 @@ $('form-limite').onsubmit = e => {
 };
 
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
-E.seguidas = E.seguidas.filter(t => { try { M.lerRegra(t); return true; } catch { return false; } });
+E.seguidas = E.seguidas.filter(t => { try { M.lerRegra(t); return true; } catch { return false; } }).slice(-1);
+if (!E.seguidas.length) E.seguidas = [REGRA_INICIAL];
+tela(); montarCilindro();
 botaoNotificar(); banca(); carregar();
 setInterval(() => { carregar(); banca($('msg-banca').textContent); avisos(); }, 60000);

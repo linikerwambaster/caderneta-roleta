@@ -2,78 +2,89 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex">
-<meta name="theme-color" content="#dfe8e1">
-<title>Caderneta da Auto Roulette</title>
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='16' r='15' fill='%231c2925'/><circle cx='16' cy='16' r='7' fill='%23b3261e'/></svg>">
+<meta name="theme-color" content="#0a3326">
+<title>Caderneta da Roleta</title>
+<link rel="manifest" href="app.webmanifest">
+<link rel="icon" href="icone-192.png">
+<link rel="apple-touch-icon" href="icone-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap">
-<link rel="stylesheet" href="estilo.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sofia+Sans+Extra+Condensed:wght@700;800&family=Sofia+Sans:wght@400;500;700&display=swap">
+<link rel="stylesheet" href="estilo.css?v=2">
 </head>
 <body>
 <header>
-  <h1>Caderneta da Auto&nbsp;Roulette</h1>
+  <h1>Caderneta</h1>
   <p id="situacao" role="status">Abrindo os giros...</p>
+  <button id="instalar" type="button" class="leve" hidden>Instalar</button>
+  <button id="notificar" type="button" class="leve">Ligar avisos</button>
 </header>
+
+<nav aria-label="Telas">
+  <a href="#/sinal"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.5"/><path d="M12 3v5.5"/></svg>Sinal</a>
+  <a href="#/giros"><svg viewBox="0 0 24 24"><path d="M5 20V10M12 20V4M19 20v-7"/></svg>Giros</a>
+  <a href="#/regras"><svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg>Regras</a>
+  <a href="#/banca"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M15 12.5h6"/></svg>Banca</a>
+</nav>
+
 <main>
-  <section id="avisos" aria-labelledby="t-avisos">
-    <div class="linha-titulo"><h2 id="t-avisos">Robô de sinal</h2><button id="notificar" type="button" class="leve">Ligar notificação</button></div>
-    <div id="quadro" aria-live="assertive"></div>
-    <p id="placar"></p>
-    <ol id="sinais" aria-label="Últimos sinais"></ol>
-    <details id="ao-vivo">
-      <summary>Marcar giros na hora</summary>
-      <p>Toque no número assim que ele sair na mesa. O robô passa a dar o sinal na hora, seguindo o que você marcar.</p>
-      <div id="teclado"></div>
-      <p id="marcados"></p>
-      <div class="botoes"><button id="desfazer" type="button" class="leve">Desfazer último</button><button id="encerrar" type="button" class="leve">Encerrar marcação</button></div>
-    </details>
-    <h3>Regra do robô</h3>
-    <ul id="seguidas"></ul>
+  <section id="sinal" class="tela" aria-label="Sinal">
+    <div class="mesa">
+      <div id="palco"><div id="cilindro"></div><div id="visor" aria-live="assertive"></div></div>
+      <ol id="fita" aria-label="Últimos giros, do mais novo"></ol>
+      <div id="pano" role="group" aria-label="Marcar o número que saiu"></div>
+      <div class="botoes"><button id="desfazer" type="button" class="leve">Desfazer</button><button id="encerrar" type="button" class="leve">Limpar</button></div>
+      <p id="dica"></p>
+    </div>
+    <div class="lado">
+      <dl id="placar"></dl>
+      <p id="prova"></p>
+      <h2>Entradas</h2>
+      <ol id="sinais"></ol>
+    </div>
   </section>
 
-  <section id="cartela" aria-labelledby="t-cartela">
-    <h2 id="t-cartela">Últimos giros</h2>
-    <ol id="giros"></ol>
+  <section id="giros" class="tela" aria-label="Giros" hidden>
+    <div><h2>Últimos giros</h2><ol id="cartela"></ol></div>
+    <div>
+      <h2>A roda</h2>
+      <p>Cada barra é um número, na ordem da roda. A linha tracejada é o esperado. Toque numa barra para ver.</p>
+      <div id="roda"></div><p id="roda-texto"></p>
+      <h2>Apostas simples</h2>
+      <p>A faixa clara é a variação normal de uma roleta justa. A marca é o que saiu.</p>
+      <div id="simples"></div>
+    </div>
   </section>
 
-  <section id="testador" aria-labelledby="t-testador">
-    <h2 id="t-testador">Testar uma regra</h2>
-    <form id="form">
-      <label for="regra">Escreva a regra</label>
-      <textarea id="regra" rows="2" required placeholder="depois de 3 vermelhos, entrar no preto com 2 gales"></textarea>
-      <div id="exemplos"></div>
-      <div class="campos"><label for="entrada">Entrada (R$)</label><input id="entrada" inputmode="decimal" value="10"><button type="submit">Testar regra</button></div>
-    </form>
+  <section id="regras" class="tela" aria-label="Regras" hidden>
+    <div>
+      <h2>Regra do robô</h2>
+      <p id="atual"></p>
+      <h2>Testar outra</h2>
+      <form id="form">
+        <label for="regra">Escreva a regra</label>
+        <textarea id="regra" rows="2" required placeholder="depois de 3 vermelhos, entrar no preto com 2 gales"></textarea>
+        <div id="exemplos"></div>
+        <div class="campos"><label for="entrada">Entrada (R$)</label><input id="entrada" inputmode="decimal" value="10"><button type="submit">Testar regra</button></div>
+      </form>
+    </div>
     <div id="resultado" aria-live="polite"></div>
   </section>
 
-  <section aria-labelledby="t-roda">
-    <h2 id="t-roda">A roda</h2>
-    <p>Cada barra é um número, na ordem real da roda. A linha tracejada é o esperado. Toque numa barra para ver.</p>
-    <div id="roda"></div><p id="roda-texto"></p>
+  <section id="banca" class="tela" aria-label="Banca" hidden>
+    <div><h2>Banca de hoje</h2><div id="saldo" aria-live="polite"></div></div>
+    <div>
+      <form id="form-dia" class="campos"><label for="valor">Valor (R$)</label><input id="valor" inputmode="decimal"><button name="s" value="1">Ganhei</button><button name="s" value="-1">Perdi</button></form>
+      <form id="form-limite" class="campos"><label for="limite">Limite de perda por dia (R$)</label><input id="limite" inputmode="decimal"><button>Guardar limite</button></form>
+      <p id="msg-banca" role="status"></p>
+    </div>
   </section>
-
-  <section aria-labelledby="t-simples">
-    <h2 id="t-simples">Apostas simples</h2>
-    <p>A faixa é a variação normal de uma roleta justa. O ponto é o que saiu.</p>
-    <div id="simples"></div>
-  </section>
-
-  <section id="banca" aria-labelledby="t-banca">
-    <h2 id="t-banca">Banca de hoje</h2>
-    <div id="saldo" aria-live="polite"></div>
-    <form id="form-dia" class="campos"><label for="valor">Valor (R$)</label><input id="valor" inputmode="decimal"><button name="s" value="1">Ganhei</button><button name="s" value="-1">Perdi</button></form>
-    <form id="form-limite" class="campos"><label for="limite">Limite de perda por dia (R$)</label><input id="limite" inputmode="decimal"><button>Guardar limite</button></form>
-    <p id="msg-banca" role="status"></p>
-  </section>
+  <footer>Cada giro é independente: o passado não mostra o próximo número. Giros do <a href="https://rouletteterminal.com/">Roulette Terminal</a>. Suas marcações ficam só neste aparelho. Só para maiores de 18 anos.</footer>
 </main>
-<footer>
-  <p>Giros lidos do <a href="https://rouletteterminal.com/">Roulette Terminal</a>. Regras, marcações e banca ficam só neste aparelho.</p>
-  <p>Cada giro é independente: o passado não mostra o próximo número. Só para maiores de 18 anos.</p>
-</footer>
-<script type="module" src="app.js"></script>
+<script type="module" src="app.js?v=2"></script>
 </body>
 </html>

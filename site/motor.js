@@ -187,3 +187,17 @@ export function acompanhar(r, g) {
   }
   return { historico, aberta: null };
 }
+
+/** Quanto do gatilho já saiu no fim do bloco (só faz sentido sem entrada aberta). */
+export function andamento(r, g) {
+  if (r.iguais) {
+    const lado = FAMILIAS[r.familia].find(l => LADOS[l].has(g.at(-1))) || null;
+    let feitos = 0;
+    while (lado && feitos < g.length && LADOS[lado].has(g.at(-1 - feitos))) feitos++;
+    return { feitos, total: r.iguais, lado };
+  }
+  const n = r.condicao.length;
+  for (let k = Math.min(n - 1, g.length); k > 0; k--)
+    if (r.condicao.slice(0, k).every((c, j) => c.has(g[g.length - k + j]))) return { feitos: k, total: n, lado: null };
+  return { feitos: 0, total: n, lado: null };
+}
