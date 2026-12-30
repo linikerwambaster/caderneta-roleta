@@ -1,4 +1,4 @@
-import * as M from './motor.js?v=4';
+import * as M from './motor.js?v=5';
 
 const $ = id => document.getElementById(id);
 const el = (tag, props = {}, ...filhos) => { const e = Object.assign(document.createElement(tag), props); e.append(...filhos); return e; };
@@ -121,7 +121,7 @@ function avisos() {
   const visor = [];
   let cor = '';
   if (pausa) visor.push(el('b', { textContent: 'Avisos pausados' }), el('span', { textContent: 'Você chegou ao limite de perda de hoje.' }));
-  else if (!vivo) visor.push(el('b', { textContent: 'Fora de sincronia' }), el('span', { textContent: temLeitor ? 'Abra a mesa para receber sinais.' : 'Ligue o leitor da mesa ou toque nos últimos números abaixo.' }));
+  else if (!vivo) visor.push(el('b', { textContent: 'Fora de sincronia' }), el('span', { textContent: temLeitor ? 'Abra a mesa para receber sinais.' : 'Falta a extensão que lê a mesa. Sem ela, toque nos últimos números abaixo.' }));
   else if (aberta) {
     cor = ['vermelho', 'preto'].includes(aberta.entrada) ? aberta.entrada : 'outro';
     visor.push(el('span', { textContent: 'Entrada no' }), el('strong', { textContent: nomeLado(aberta.entrada).toUpperCase() }),
@@ -327,7 +327,15 @@ $('form-limite').onsubmit = e => {
   $('limite').value = ''; guardar(); banca(msg); avisos();
 };
 
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(() => {});
+// Saiu versão nova com a janela aberta: recarrega uma vez, sem perder o que está salvo.
+async function versaoNova() {
+  try {
+    const v = /app\.js\?v=(\d+)/.exec(await (await fetch('./', { cache: 'no-cache' })).text())?.[1];
+    if (v && !import.meta.url.endsWith('?v=' + v) && sessionStorage.getItem('versao') !== v) { sessionStorage.setItem('versao', v); location.reload(); }
+  } catch { /* sem internet: tenta de novo depois */ }
+}
+versaoNova(); setInterval(versaoNova, 120000);
 E.seguidas = E.seguidas.filter(t => { try { M.lerRegra(t); return true; } catch { return false; } }).slice(-1);
 if (!E.seguidas.length) E.seguidas = [REGRA_INICIAL];
 tela(); montarCilindro();
