@@ -102,3 +102,4 @@ th,td{padding:9px 0 9px 8px;text-align:right;border-bottom:1px solid var(--risco
 /* ligado na mesa: os números chegam sozinhos, então o pano sai da frente */
 .ao-vivo #pano,.ao-vivo .botoes{display:none}
 .ligado #situacao{color:var(--marfim);font-weight:700}.ligado #situacao::before{content:"";display:inline-block;width:10px;height:10px;border-radius:50%;background:#46d68b;margin-right:7px}
+#palco+#fita:empty{visibility:hidden}

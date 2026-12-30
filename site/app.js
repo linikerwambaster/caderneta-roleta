@@ -1,4 +1,4 @@
-import * as M from './motor.js?v=3';
+import * as M from './motor.js?v=4';
 
 const $ = id => document.getElementById(id);
 const el = (tag, props = {}, ...filhos) => { const e = Object.assign(document.createElement(tag), props); e.append(...filhos); return e; };
@@ -46,7 +46,7 @@ function situacao() {
   if (mesaAtiva()) { $('situacao').textContent = `Ao vivo, ${num(conta(E.mesa))} giros da mesa.`; return; }
   const min = Math.round((Date.now() - atualizado) / 60000);
   const quando = min < 1 ? 'agora' : min < 60 ? `há ${min} min` : min < 1440 ? `há ${Math.floor(min / 60)} h` : `há ${Math.floor(min / 1440)} dia(s)`;
-  $('situacao').textContent = `${num(total())} giros, lidos ${quando}.` +
+  $('situacao').textContent = `Histórico: ${num(total())} giros, ${quando}.` +
     (falhou ? ' Sem conexão agora.' : min > 60 ? ' A coleta está atrasada.' : '');
 }
 
@@ -111,20 +111,21 @@ let cilindro = { n: null, a: 0 };
 
 function avisos() {
   if (!blocos.length) return;
-  const mesa = mesaAtiva(), manual = !mesa && vivoAtivo(), vivo = mesa || manual, base = mesa ? E.mesa.at(-1) : manual ? E.vivo : blocos.at(-1);
+  const mesa = mesaAtiva(), manual = !mesa && vivoAtivo(), vivo = mesa || manual, base = mesa ? E.mesa.at(-1) : manual ? E.vivo : [];
   const r = M.lerRegra(E.seguidas[0]);
   registrar(r.descricao);
-  const p = prova(r), { aberta } = M.acompanhar(r, base), pausa = parou();
-  girarCilindro(base.at(-1));
+  const p = prova(r), { aberta } = vivo ? M.acompanhar(r, base) : { aberta: null }, pausa = parou();
+  if (vivo) girarCilindro(base.at(-1));
 
   // visor no meio do cilindro
   const visor = [];
   let cor = '';
   if (pausa) visor.push(el('b', { textContent: 'Avisos pausados' }), el('span', { textContent: 'Você chegou ao limite de perda de hoje.' }));
+  else if (!vivo) visor.push(el('b', { textContent: 'Fora de sincronia' }), el('span', { textContent: temLeitor ? 'Abra a mesa para receber sinais.' : 'Ligue o leitor da mesa ou toque nos últimos números abaixo.' }));
   else if (aberta) {
     cor = ['vermelho', 'preto'].includes(aberta.entrada) ? aberta.entrada : 'outro';
     visor.push(el('span', { textContent: 'Entrada no' }), el('strong', { textContent: nomeLado(aberta.entrada).toUpperCase() }),
-      el('span', { textContent: `${reais(E.entrada * 2 ** aberta.passo)}${aberta.passo ? `, gale ${aberta.passo} de ${r.gales}` : ''}` }));
+      el('span', { textContent: `${reais(E.entrada * 2 ** aberta.passo)}${aberta.passo ? `, gale ${aberta.passo} de ${r.gales}` : ''}. Vale só para o próximo giro.` }));
   } else {
     const a = M.andamento(r, base), falta = a.total - a.feitos;
     const bola = a.lado === 'vermelho' ? 'v' : a.lado === 'preto' ? 'p' : 'c';
@@ -143,24 +144,24 @@ function avisos() {
   $('sinal').classList.toggle('ao-vivo', mesa);
   $('dica').textContent = mesa ? 'Ligado na mesa. Cada giro entra sozinho.'
     : manual ? 'Seguindo os giros que você marca. Toque em cada número que sair.'
-    : (!temLeitor ? '' : Date.now() - buscaHora < 60000 ? 'O leitor está na mesa, mas não achou os últimos números. ' : 'Leitor instalado: abra a mesa em outra janela para ligar o tempo real. ') + `Esta é a leitura das ${atualizado.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}, e a mesa já girou depois disso. Para o sinal na hora, toque nos últimos números da mesa, do mais antigo para o mais novo.`;
+    : (!temLeitor ? '' : Date.now() - buscaHora < 60000 ? 'O leitor está na mesa, mas não achou os últimos números. ' : 'Leitor instalado: abra a mesa em outra janela para ligar o tempo real. ') + 'Para marcar à mão, toque nos últimos números da mesa, do mais antigo para o mais novo.';
 
   // placar
-  const trechos = mesa ? M.depoisDe(E.mesa, E.provaMesa[r.descricao]) : manual ? [E.vivo] : M.depoisDe(blocos, E.regras[r.descricao]), x = M.testar(r, trechos), feitos = [];
+  const trechos = mesa ? M.depoisDe(E.mesa, E.provaMesa[r.descricao]) : manual ? [E.vivo] : [], x = M.testar(r, trechos), feitos = [];
   for (const b of trechos) for (const h of M.acompanhar(r, b).historico) feitos.push({ ...h, saiu: b[h.fim] });
   $('placar').replaceChildren(...[['Green', x.greens], ['Red', x.sinais - x.greens], ['Se tivesse apostado', reais(x.lucro * E.entrada)]]
     .map(([a, b]) => el('div', {}, el('dt', { textContent: a }), el('dd', { textContent: b }))));
   $('prova').textContent = textoProva(p);
   $('sinais').replaceChildren(...(feitos.length ? feitos.slice(-5).reverse().map(h => el('li', {}, el('i', { className: cls(h.saiu), textContent: h.saiu }),
     el('span', { textContent: `Entrada no ${nomeLado(h.entrada)}${h.ganhou && h.passo ? `, no gale ${h.passo}` : ''}` }),
-    el('b', { className: h.ganhou ? 'green' : 'red', textContent: h.ganhou ? 'GREEN' : 'RED' }))) : [el('li', { className: 'nada', textContent: 'As entradas aparecem aqui com o resultado.' })]));
+    el('b', { className: h.ganhou ? 'green' : 'red', textContent: h.ganhou ? 'GREEN' : 'RED' }))) : [el('li', { className: 'nada', textContent: vivo ? 'As entradas aparecem aqui com o resultado.' : 'O placar começa quando o robô estiver ligado na mesa.' })]));
   $('atual').textContent = r.descricao + '.';
 
   // notificação, uma vez por sinal
-  const chave = aberta && !pausa ? `${r.descricao}|${mesa ? 'm' + conta(E.mesa) : manual ? 'v' + E.vivo.length + E.vivoHora : total()}` : '';
+  const chave = aberta && !pausa ? `${r.descricao}|${mesa ? 'm' + conta(E.mesa) : 'v' + E.vivo.length + E.vivoHora}` : '';
   if (chave && chave !== ultimoAviso) {
-    if (vivo) navigator.vibrate?.(120);
-    notificar(`Entrada no ${nomeLado(aberta.entrada).toUpperCase()}`, `${vivo ? '' : 'Leitura atrasada da coleta. '}${textoProva(p)}`);
+    navigator.vibrate?.(120);
+    notificar(`Entrada no ${nomeLado(aberta.entrada).toUpperCase()}`, textoProva(p));
     ultimoAviso = E.ultimoAviso = chave; guardar();
   }
 }
